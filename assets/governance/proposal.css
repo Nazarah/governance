@@ -47,4 +47,5 @@
 .proposal-share button[hidden]{display:none}
 .proposal-share-status{color:#50385d;font-size:12px}
 
-.maintainer-post-layout{display:block;max-width:900px;margin:0 auto}
+.maintainer-post-layout{display:block}
+.maintainer-post-layout .proposal-article p,.maintainer-post-layout .proposal-article li{max-width:none}

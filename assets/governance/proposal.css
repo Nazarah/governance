@@ -46,3 +46,5 @@
 .proposal-share button:focus-visible{outline:3px solid #a26bc3;outline-offset:4px}
 .proposal-share button[hidden]{display:none}
 .proposal-share-status{color:#50385d;font-size:12px}
+
+.maintainer-post-layout{display:block;max-width:900px;margin:0 auto}

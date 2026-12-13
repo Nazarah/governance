@@ -16,6 +16,7 @@ from members import load_members
 from membership_pages import tsc_members, join_page, role_page, recruitment
 from hero_actions import hero_action
 from roadmap import build_roadmap, render_roadmap
+from maintainer_posts import load_posts, post_index, post_page
 
 out=ROOT/'_site'; shutil.rmtree(out,ignore_errors=True);out.mkdir()
 shell=(ROOT/'assets/site-shell.html').read_text()
@@ -31,12 +32,15 @@ page_metadata = {
     'proposals/': ('Enhancement Proposals', 'Browse Open Data Products enhancement proposals and learn how to propose a change and take part in review.'),
     'decisions/': ('Governance Decisions', 'Explore Open Data Products governance decisions, their rationale and related enhancement proposals.'),
     'policies/': ('Governance Policies and Practices', 'Find the Open Data Products Technical Charter, participation policies and governance practices.'),
+    'from-maintainers/': ('From Maintainers', 'Read specification maintainers’ perspectives on the reasoning, design choices and trade-offs behind Open Data Products.'),
     'roadmap/': ('Standards Roadmap', 'Explore proposed and accepted Open Data Products specification and product changes and their target versions.'),
 }
 def public_proposal_paths():
     return [p for p in (ROOT/'proposals').glob('ODEP-*.md')
             if '<!-- site-exclude: test-record -->' not in p.read_text()]
 
+posts = load_posts(ROOT / 'from-maintainers')
+for post in posts: routes[post['path']] = 'from-maintainers/' + post['slug'] + '/'
 for p in public_proposal_paths(): routes[p.relative_to(ROOT).as_posix()]=f'proposals/{p.stem}/'
 for p in (ROOT/'decisions').glob('DEC-*.md'): routes[p.relative_to(ROOT).as_posix()]=f'decisions/{p.stem}/'
 def render(path):
@@ -177,9 +181,9 @@ def stylesheet_url(name):
 def page(route,title,description,content):
     p=out/route/'index.html';p.parent.mkdir(parents=True,exist_ok=True)
     page_shell = shell
-    if not route or route in ('proposals/', 'decisions/', 'tsc/', 'tsc/join/', 'tsc/role/', 'tsc/meetings/', 'roadmap/', 'policies/') or re.fullmatch(r'(?:proposals/ODEP|decisions/DEC)-[0-9]+/', route):
+    if not route or route in ('proposals/', 'decisions/', 'tsc/', 'tsc/join/', 'tsc/role/', 'tsc/meetings/', 'roadmap/', 'policies/', 'from-maintainers/') or route.startswith('from-maintainers/') or re.fullmatch(r'(?:proposals/ODEP|decisions/DEC)-[0-9]+/', route):
         page_shell = page_shell.replace('<main class="container" style="padding-top: 150px; padding-bottom: 80px; min-height: 55vh;">{{CONTENT}}</main>', '{{CONTENT}}')
-        style = 'landing.css' if not route else ('proposals-index.css' if route in ('proposals/', 'decisions/', 'tsc/', 'tsc/join/', 'tsc/role/', 'tsc/meetings/', 'roadmap/', 'policies/') else 'proposal.css')
+        style = 'landing.css' if not route else ('proposals-index.css' if route in ('proposals/', 'decisions/', 'tsc/', 'tsc/join/', 'tsc/role/', 'tsc/meetings/', 'roadmap/', 'policies/', 'from-maintainers/') else 'proposal.css')
         page_shell = page_shell.replace('</head>', f'<link rel="stylesheet" href="{stylesheet_url(style)}">\n<link rel="stylesheet" href="{stylesheet_url("membership.css")}">\n</head>')
     if route:
         page_shell = page_shell.replace('</head>', f'<link rel="stylesheet" href="{stylesheet_url("content-hero.css")}">\n</head>')
@@ -193,6 +197,9 @@ if validate(): raise SystemExit('Validation failed')
 shutil.copytree(ROOT/'assets/governance', out/'assets/governance', ignore=shutil.ignore_patterns('landing.html'))
 for path,route in routes.items():
     content=render(path)
+    if path.startswith('from-maintainers/'):
+        post = next(item for item in posts if item['path'] == path)
+        content = post_page(post, content)
     if path=='README.md':
         content=landing()
     if re.fullmatch(r'proposals/ODEP-[0-9]+\.md', path):
@@ -227,6 +234,8 @@ for path,route in routes.items():
         content = meeting_index(ROOT)
     if route in page_metadata:
         title, description = page_metadata[route]
+    elif path.startswith('from-maintainers/'):
+        title, description = post['title'], post['description']
     else:
         data = parse((ROOT/path).read_text())[0]
         title = f'{data["id"]}: {data["title"]}'
@@ -234,14 +243,14 @@ for path,route in routes.items():
         state = data.get('status', data.get('outcome', '')).replace('-', ' ')
         description = f'{data["id"]}: {data["title"]}. Open Data Products {kind}; status: {state}.'
     page(route, title + ' | Open Data Products', description, content)
-for route, content in (('tsc/join/', join_page()), ('tsc/role/', role_page())):
+for route, content in (('tsc/join/', join_page()), ('tsc/role/', role_page()), ('from-maintainers/', post_index(posts))):
     title, description = page_metadata[route]
     page(route, title + ' | Open Data Products', description, content)
 
 # This sitemap covers only this deployment, which is mounted under /governance/.
 ET.register_namespace('', 'http://www.sitemaps.org/schemas/sitemap/0.9')
 urlset = ET.Element('{http://www.sitemaps.org/schemas/sitemap/0.9}urlset')
-for route in sorted(set(routes.values()) | {'tsc/join/', 'tsc/role/'}):
+for route in sorted(set(routes.values()) | {'tsc/join/', 'tsc/role/', 'from-maintainers/'}):
     url = ET.SubElement(urlset, '{http://www.sitemaps.org/schemas/sitemap/0.9}url')
     ET.SubElement(url, '{http://www.sitemaps.org/schemas/sitemap/0.9}loc').text = site_url + route
 ET.ElementTree(urlset).write(out/'sitemap.xml', encoding='utf-8', xml_declaration=True)
